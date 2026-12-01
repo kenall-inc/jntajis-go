@@ -1,4 +1,4 @@
-module github.com/opencollector/jntajis-go
+module github.com/kenall-inc/jntajis-go
 
 go 1.16
 

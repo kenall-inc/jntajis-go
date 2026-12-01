@@ -11,7 +11,7 @@ A Go port of [jntajis-python](https://github.com/opencollector/jntajis-python), 
 ## Installation
 
 ```sh
-go get github.com/opencollector/jntajis-go
+go get github.com/kenall-inc/jntajis-go
 ```
 
 ## MJ shrink
@@ -24,7 +24,7 @@ package main
 import (
 	"fmt"
 
-	jntajis "github.com/opencollector/jntajis-go"
+	jntajis "github.com/kenall-inc/jntajis-go"
 )
 
 func main() {
