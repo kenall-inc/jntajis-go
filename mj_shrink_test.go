@@ -102,6 +102,30 @@ func TestMJShrinkCandidatesLimit(t *testing.T) {
 	assert.Equal(t, all, fromIter)
 }
 
+func TestMJShrinkCandidateIteratorAll(t *testing.T) {
+	all := MJShrinkCandidates("邉邊", MJShrinkSchemeAll, -1)
+	assert.Greater(t, len(all), 2)
+
+	var fromSeq []string
+	NewMJShrinkCandidateIterator("邉邊", MJShrinkSchemeAll).All()(func(s string) bool {
+		fromSeq = append(fromSeq, s)
+		return true
+	})
+	assert.Equal(t, all, fromSeq)
+
+	// stops as soon as yield returns false, and the rest stays available
+	it := NewMJShrinkCandidateIterator("邉邊", MJShrinkSchemeAll)
+	var head []string
+	it.All()(func(s string) bool {
+		head = append(head, s)
+		return len(head) < 2
+	})
+	assert.Equal(t, all[:2], head)
+	s, ok := it.Next()
+	assert.True(t, ok)
+	assert.Equal(t, all[2], s)
+}
+
 func TestMJShrinkCandidatesEmptyAndUnknown(t *testing.T) {
 	assert.Equal(t, []string{""}, MJShrinkCandidates("", MJShrinkSchemeAll, -1))
 	assert.Equal(t, []string{"abc"}, MJShrinkCandidates("abc", MJShrinkSchemeAll, -1))

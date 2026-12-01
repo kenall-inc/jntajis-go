@@ -78,6 +78,14 @@ for s, ok := it.Next(); ok; s, ok = it.Next() {
 }
 ```
 
+`All` returns the remaining candidates as a function with the signature of `iter.Seq[string]`, so on Go 1.23 or later you can range over it:
+
+```go
+for s := range jntajis.NewMJShrinkCandidateIterator("髙橋", jntajis.MJShrinkSchemeAll).All() {
+	fmt.Println(s)
+}
+```
+
 ## Regenerating the tables
 
 `table.go` and `mj_table.go` are generated from the source data, which `make` downloads:

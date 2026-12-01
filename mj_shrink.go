@@ -155,6 +155,27 @@ func (it *MJShrinkCandidateIterator) Next() (string, bool) {
 	return b.String(), true
 }
 
+// All returns a function that pushes the remaining candidates to yield until either the candidates
+// are exhausted or yield returns false. Its signature is that of iter.Seq[string], so it can be used
+// with range-over-func on Go 1.23 or later:
+//
+//	for s := range it.All() {
+//		...
+//	}
+//
+// The candidates are consumed from the iterator, so calling Next or All afterward continues where it
+// left off.
+func (it *MJShrinkCandidateIterator) All() func(yield func(string) bool) {
+	return func(yield func(string) bool) {
+		for {
+			s, ok := it.Next()
+			if !ok || !yield(s) {
+				return
+			}
+		}
+	}
+}
+
 // MJShrinkCandidates returns up to limit possible transliterated forms of in according to the MJ shrink
 // schemes specified by combo. A negative limit means no limit.
 func MJShrinkCandidates(in string, combo MJShrinkSchemeCombo, limit int) []string {
