@@ -2,4 +2,95 @@
 
 ## What's this?
 
-TBD.
+A Go port of [jntajis-python](https://github.com/opencollector/jntajis-python), a transliteration library for Japanese text that deals with JIS X 0208, JIS X 0213 and Unicode. It is built on:
+
+- **NTA shrink conversion map** (*国税庁JIS縮退マップ*): developed by the Japan National Tax Agency to canonicalize user inputs.
+- **MJ character table** (*MJ文字情報一覧表*): a vast set of kanji characters, developed by the Information-technology Promotion Agency.
+- **MJ shrink conversion map** (*MJ縮退マップ*): maps complex, less-frequently-used character variants to commonly-used ones.
+
+## Installation
+
+```sh
+go get github.com/opencollector/jntajis-go
+```
+
+## MJ shrink
+
+`MJShrinkCandidates` lists the possible transliterated forms of a string according to the MJ shrink conversion map. Each character is replaced with each of its candidates in turn, so the result holds every combination.
+
+```go
+package main
+
+import (
+	"fmt"
+
+	jntajis "github.com/opencollector/jntajis-go"
+)
+
+func main() {
+	// a negative limit returns every candidate
+	fmt.Println(jntajis.MJShrinkCandidates("邉", jntajis.MJShrinkSchemeMOJFamilyRegisterActRelatedNotice, -1))
+	// Output: [辺 邊 邉]
+
+	// returns up to 10 candidates; the result contains "高"
+	fmt.Println(jntajis.MJShrinkCandidates("髙", jntajis.MJShrinkSchemeAll, 10))
+}
+```
+
+Characters with no shrink mapping are returned as they are.
+
+### Shrink schemes
+
+The second argument selects the rules to apply. Combine them with `|`:
+
+| Constant | Rule |
+| --- | --- |
+| `MJShrinkSchemeJISIncorporationUCSUnificationRule` | JIS包摂規準・UCS統合規則 |
+| `MJShrinkSchemeInferenceByReadingAndGlyph` | 読み・字形による類推 |
+| `MJShrinkSchemeMOJNotice582` | 法務省告示582号別表第四 |
+| `MJShrinkSchemeMOJFamilyRegisterActRelatedNotice` | 法務省戸籍法関連通達・通知 |
+| `MJShrinkSchemeAll` | all of the above |
+
+```go
+combo := jntajis.MJShrinkSchemeJISIncorporationUCSUnificationRule |
+	jntajis.MJShrinkSchemeMOJFamilyRegisterActRelatedNotice
+candidates := jntajis.MJShrinkCandidates("邉", combo, -1)
+```
+
+### Ideographic variation sequences
+
+A character followed by a variation selector (IVS or SVS) is looked up as that exact glyph. Some glyphs shrink to the plain character; others have no shrink mapping and come back unchanged:
+
+```go
+jis := jntajis.MJShrinkSchemeJISIncorporationUCSUnificationRule
+jntajis.MJShrinkCandidates("邉\U000E010F", jis, -1) // [邉]
+jntajis.MJShrinkCandidates("邉\U000E0102", jis, -1) // [邉󠄂] (unchanged, selector kept)
+```
+
+### Iterating lazily
+
+The number of combinations grows with each character that has several candidates. To produce them one at a time, use the iterator:
+
+```go
+it := jntajis.NewMJShrinkCandidateIterator("髙橋", jntajis.MJShrinkSchemeAll)
+for s, ok := it.Next(); ok; s, ok = it.Next() {
+	fmt.Println(s)
+}
+```
+
+`All` returns the remaining candidates as a function with the signature of `iter.Seq[string]`, so on Go 1.23 or later you can range over it:
+
+```go
+for s := range jntajis.NewMJShrinkCandidateIterator("髙橋", jntajis.MJShrinkSchemeAll).All() {
+	fmt.Println(s)
+}
+```
+
+## Regenerating the tables
+
+`table.go` and `mj_table.go` are generated from the source data, which `make` downloads:
+
+```sh
+make              # both tables
+make mj_table.go  # MJ tables only: mji.00602.xlsx and MJShrinkMap.1.2.0.json
+```
