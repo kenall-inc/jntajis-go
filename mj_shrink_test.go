@@ -12,6 +12,7 @@ func TestMJShrinkCandidates(t *testing.T) {
 		jis       = MJShrinkSchemeJISIncorporationUCSUnificationRule
 		inference = MJShrinkSchemeInferenceByReadingAndGlyph
 		family    = MJShrinkSchemeMOJFamilyRegisterActRelatedNotice
+		variants  = MJShrinkIncludeVariants
 	)
 	cases := []struct {
 		input    string
@@ -51,6 +52,30 @@ func TestMJShrinkCandidates(t *testing.T) {
 		// あさぼらけ
 		{"\U0002ac2a", jis, []string{"\U0002ac2a"}},
 		{"\U0002ac2a", inference, []string{"\U0002ac2a"}},
+		// only the variant glyphs (not the canonical one) have shrink mappings
+		{"隹", family, []string{"隹"}},
+		{"隹", family | variants, []string{"佳", "隹"}},
+		{"藁", family, []string{"藁"}},
+		{"藁", family | variants, []string{"稿", "藁"}},
+		{"炁", family, []string{"炁"}},
+		{"炁", family | variants, []string{"気", "氣", "炁"}},
+		{"薼", family, []string{"薼"}},
+		{"薼", family | variants, []string{"蔯", "薼"}},
+		{"藡", family, []string{"藡"}},
+		{"藡", family | variants, []string{"荻", "藡"}},
+		{"蘐", family, []string{"蘐"}},
+		{"蘐", family | variants, []string{"萱", "蘐"}},
+		{"蘗", family, []string{"蘗"}},
+		{"蘗", family | variants, []string{"檗", "蘗"}},
+		{"韈", family, []string{"韈"}},
+		{"韈", family | variants, []string{"襪", "韈"}},
+		{"寿", family, []string{"寿"}},
+		{"寿", family | variants, []string{"壽", "寿"}},
+		// the canonical glyph has a shrink mapping of its own
+		{"蓱", family, []string{"萍", "蓱"}},
+		{"蓱", family | variants, []string{"萍", "蓱"}},
+		// the shrink targets following the character itself are not dropped
+		{"夅", family, []string{"降", "夅"}},
 	}
 	for _, c := range cases {
 		t.Run(fmt.Sprintf("%+q/%d", c.input, c.combo), func(t *testing.T) {
@@ -67,14 +92,19 @@ func TestMJShrinkCandidatesMultipleChars(t *testing.T) {
 	assert.Len(t, MJShrinkCandidates("髙橋", MJShrinkSchemeAll, -1), 2)
 }
 
-func TestMJShrinkCandidatesKiriKouSchemeSeparation(t *testing.T) {
-	kiriScheme4 := MJShrinkCandidates("切", MJShrinkSchemeMOJNotice582, -1)
-	kiriScheme8 := MJShrinkCandidates("切", MJShrinkSchemeMOJFamilyRegisterActRelatedNotice, -1)
-	kouScheme8 := MJShrinkCandidates("功", MJShrinkSchemeMOJFamilyRegisterActRelatedNotice, -1)
-	assert.Contains(t, kiriScheme4, "功")
-	assert.NotContains(t, kiriScheme8, "功")
-	assert.Contains(t, kiriScheme8, "切")
-	assert.Contains(t, kouScheme8, "切")
+func TestMJShrinkCandidatesKiriKou(t *testing.T) {
+	// 切 (MJ007457) never maps to 功, while its variant MJ007459 does
+	for _, combo := range []MJShrinkSchemeCombo{
+		MJShrinkSchemeMOJNotice582,
+		MJShrinkSchemeMOJFamilyRegisterActRelatedNotice,
+	} {
+		assert.Equal(t, []string{"切"}, MJShrinkCandidates("切", combo, -1))
+		assert.Equal(t, []string{"功", "切"}, MJShrinkCandidates("切", combo|MJShrinkIncludeVariants, -1))
+	}
+	// the variant glyph itself (切 + IVS E0102)
+	assert.Equal(t, []string{"切", "功"}, MJShrinkCandidates("切\U000E0102", MJShrinkSchemeMOJFamilyRegisterActRelatedNotice, -1))
+	// 功 (MJ007627) maps to 切 by itself
+	assert.Equal(t, []string{"切", "功"}, MJShrinkCandidates("功", MJShrinkSchemeMOJFamilyRegisterActRelatedNotice, -1))
 }
 
 func TestMJShrinkCandidatesIndividualSchemes(t *testing.T) {

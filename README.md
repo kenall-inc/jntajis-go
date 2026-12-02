@@ -11,7 +11,7 @@ A Go port of [jntajis-python](https://github.com/opencollector/jntajis-python), 
 ## Installation
 
 ```sh
-go get github.com/opencollector/jntajis-go
+go get github.com/kenall-inc/jntajis-go
 ```
 
 ## MJ shrink
@@ -24,7 +24,7 @@ package main
 import (
 	"fmt"
 
-	jntajis "github.com/opencollector/jntajis-go"
+	jntajis "github.com/kenall-inc/jntajis-go"
 )
 
 func main() {
@@ -66,6 +66,18 @@ jis := jntajis.MJShrinkSchemeJISIncorporationUCSUnificationRule
 jntajis.MJShrinkCandidates("邉\U000E010F", jis, -1) // [邉]
 jntajis.MJShrinkCandidates("邉\U000E0102", jis, -1) // [邉󠄂] (unchanged, selector kept)
 ```
+
+### Variant glyphs
+
+Several MJ glyphs can share a code point, but a character without a variation selector stands for one of them: the glyph whose 実装したUCS is that character. By default, only that glyph's shrink mappings are used. Some shrink mappings belong to the other variants alone; to take them into account as well, add `MJShrinkIncludeVariants`:
+
+```go
+family := jntajis.MJShrinkSchemeMOJFamilyRegisterActRelatedNotice
+jntajis.MJShrinkCandidates("寿", family, -1)                                 // [寿]
+jntajis.MJShrinkCandidates("寿", family|jntajis.MJShrinkIncludeVariants, -1) // [壽 寿]
+```
+
+Data that went through a plain code point, such as names in a database, may have lost which glyph was meant. To match it against 戸籍 data, you probably want `MJShrinkIncludeVariants`.
 
 ### Iterating lazily
 

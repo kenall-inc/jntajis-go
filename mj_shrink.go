@@ -2,7 +2,8 @@ package jntajis
 
 import "strings"
 
-// MJShrinkSchemeCombo is a bitwise combination of the MJ shrink schemes defined in the MJ縮退マップ.
+// MJShrinkSchemeCombo is a bitwise combination of the MJ shrink schemes defined in the MJ縮退マップ,
+// optionally combined with MJShrinkIncludeVariants.
 type MJShrinkSchemeCombo int
 
 const (
@@ -14,6 +15,12 @@ const (
 	MJShrinkSchemeMOJNotice582
 	// 法務省戸籍法関連通達・通知
 	MJShrinkSchemeMOJFamilyRegisterActRelatedNotice
+
+	// MJShrinkIncludeVariants is not a scheme but a flag. A character without a variation selector
+	// normally stands for its canonical MJ glyph alone (the one whose 実装したUCS is that character).
+	// With this flag, the shrink mappings of all the MJ glyphs that correspond to the character are
+	// taken into account as well.
+	MJShrinkIncludeVariants
 
 	MJShrinkSchemeAll = MJShrinkSchemeJISIncorporationUCSUnificationRule |
 		MJShrinkSchemeInferenceByReadingAndGlyph |
@@ -81,6 +88,15 @@ func buildMJShrinkCandidates(in string, combo MJShrinkSchemeCombo) [][]mjUIVSPai
 				}
 			}
 		}
+		if iv == 0 && combo&MJShrinkIncludeVariants == 0 {
+			// narrow down to the canonical glyph, if any
+			for _, j := range collected {
+				if mjMappings[j].iu == u {
+					collected = append(collected[:0], j)
+					break
+				}
+			}
+		}
 
 		var local []mjUIVSPair
 		for _, j := range collected {
@@ -91,7 +107,7 @@ func buildMJShrinkCandidates(in string, combo MJShrinkSchemeCombo) [][]mjUIVSPai
 				}
 				for _, uu := range mjShrinkPool[m.sh[k]:m.sh[k+1]] {
 					if uu == u && iv == 0 {
-						break
+						continue
 					}
 					local = appendUniqueCandidate(local, uu)
 				}
