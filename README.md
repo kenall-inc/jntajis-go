@@ -98,6 +98,60 @@ for s := range jntajis.NewMJShrinkCandidateIterator("髙橋", jntajis.MJShrinkSc
 }
 ```
 
+## Decoding
+
+`JNTAJISDecoder` decodes JIS byte sequences into UTF-8. Each character is a pair of bytes in the range `0x21`–`0x7e`, giving the row (区) and column (点) of its JIS code. Create a decoder for the conversion mode the bytes were encoded with:
+
+```go
+dec := jntajis.NewJNTAJISDecoder(jntajis.ConversionModeSISO, jntajis.InvalidRune)
+b, err := dec.Decode(nil, []byte("66\x0f!!\x0e66"))
+if err == nil {
+	err = dec.Flush()
+}
+fmt.Println(string(b), err) // 橋𠂉橋 <nil>
+```
+
+`Decode` appends the decoded text to its first argument. It can be called repeatedly with consecutive chunks of input; a byte pair split across two chunks is completed by the next call. Call `Flush` at the end of the input: it returns an error if the input ended in the middle of a byte pair, and resets the decoder so that it can be reused.
+
+```go
+dec := jntajis.NewJNTAJISDecoder(jntajis.ConversionModeSISO, jntajis.InvalidRune)
+b, _ := dec.Decode(nil, []byte("6"))
+b, _ = dec.Decode(b, []byte("66"))
+fmt.Println(string(b), dec.Flush()) // 橋 incomplete multibyte character \x36 at end of input
+```
+
+Errors report the byte offset within the chunk passed to that `Decode` call.
+
+### Conversion modes
+
+| Constant | Accepted input |
+| --- | --- |
+| `ConversionModeSISO` | JIS X 0213, both planes. `\x0f` selects the extended plane (men 2) and `\x0e` the primary plane (men 1); decoding starts in the primary plane. This is the reverse of the ISO 2022 convention for SI and SO. |
+| `ConversionModeMen1` | The primary plane of JIS X 0213 only. The plane selection bytes are rejected. |
+| `ConversionModeJISX0208` | As `ConversionModeMen1`, but characters that are not part of JIS X 0208 are rejected too. |
+| `ConversionModeTranslit` | As `ConversionModeMen1`, but JIS X 0213 characters are decoded into their transliterated forms. |
+
+```go
+in := []byte("\x22\x56") // 1-2-54
+jntajis.NewJNTAJISDecoder(jntajis.ConversionModeMen1, jntajis.InvalidRune).Decode(nil, in)     // ｟
+jntajis.NewJNTAJISDecoder(jntajis.ConversionModeTranslit, jntajis.InvalidRune).Decode(nil, in) // （
+jntajis.NewJNTAJISDecoder(jntajis.ConversionModeJISX0208, jntajis.InvalidRune).Decode(nil, in)
+// error: JIS character 1-2-54 is not part of JIS X 0208 at offset 0
+```
+
+### Reserved codes
+
+Some JIS codes have no corresponding Unicode character. They are decoded into the replacement rune given to `NewJNTAJISDecoder`, or reported as errors if it is `InvalidRune`. The replacement is never used for malformed input or for characters rejected by the conversion mode.
+
+```go
+in := []byte("!!\x22\x31") // 1-1-1, then the reserved code 1-2-17
+jntajis.NewJNTAJISDecoder(jntajis.ConversionModeSISO, '〓').Decode(nil, in)               // "　〓"
+jntajis.NewJNTAJISDecoder(jntajis.ConversionModeSISO, jntajis.InvalidRune).Decode(nil, in)
+// error: inconvertible character found at offset 2
+```
+
+The zero value of `JNTAJISDecoder` is a decoder for `ConversionModeSISO` whose replacement is U+0000, so prefer `NewJNTAJISDecoder`, or set `Replacement` explicitly.
+
 ## Regenerating the tables
 
 `table.go` and `mj_table.go` are generated from the source data, which `make` downloads:
