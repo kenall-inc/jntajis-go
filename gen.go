@@ -13,7 +13,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/360EntSecGroup-Skylar/excelize"
+	"github.com/xuri/excelize/v2"
 )
 
 const shrinkingMapSheetName = "JIS縮退マップ"
@@ -237,8 +237,12 @@ func readExcelFile(f string) ([]shrinkingTransliterationMapping, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer wb.Close()
 
-	rows := wb.GetRows(shrinkingMapSheetName)
+	rows, err := wb.GetRows(shrinkingMapSheetName)
+	if err != nil {
+		return nil, err
+	}
 
 	// assert if it is formatted in the expected manner
 	if rows[0][0] != "変換元の文字（JISX0213：1-4水）" ||
