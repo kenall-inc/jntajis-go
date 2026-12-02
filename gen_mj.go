@@ -77,6 +77,8 @@ type uivsPair struct {
 
 type mjMapping struct {
 	MJ uint32
+	// 実装したUCS; 0 if none
+	I  rune
 	V  []uivsPair
 	Sh [4][]rune
 }
@@ -160,8 +162,9 @@ func readMJExcelFile(f string) ([]*mjMapping, error) {
 			return nil, fmt.Errorf("failed to parse rune at row %d: %w", ro+1, err)
 		}
 		uivps[uivsPair{u, 0}] = struct{}{}
+		var iu rune
 		if row[4] != "" {
-			iu, err := parseRuneRepr(row[4])
+			iu, err = parseRuneRepr(row[4])
 			if err != nil {
 				return nil, fmt.Errorf("failed to parse rune at row %d: %w", ro+1, err)
 			}
@@ -186,7 +189,7 @@ func readMJExcelFile(f string) ([]*mjMapping, error) {
 				uivps[uivsPair{us[0], us[1]}] = struct{}{}
 			}
 		}
-		m := &mjMapping{MJ: mj, V: make([]uivsPair, 0, len(uivps))}
+		m := &mjMapping{MJ: mj, I: iu, V: make([]uivsPair, 0, len(uivps))}
 		for p := range uivps {
 			m.V = append(m.V, p)
 		}
@@ -332,6 +335,8 @@ func doIt(dest string, srcMJ string, srcMJShrink string, p string, gapThr int) e
 type mjMapping struct {
 	// MJ code
 	mj uint32
+	// 実装したUCS, i.e. the glyph a bare code point stands for; 0 if none
+	iu rune
 	// variants span mjUIVSPool[v:next v]
 	v uint32
 	// shrink candidates for scheme i span mjShrinkPool[sh[i]:sh[i+1]]
@@ -349,7 +354,7 @@ type runeRangeToMJMappings struct {
 	fmt.Fprintf(w, "var mjMappings = [%d]mjMapping{\n", len(mappings)+1)
 	var vo, so uint32
 	for _, m := range mappings {
-		fmt.Fprintf(w, "\t{%d, %d, [5]uint32{%d", m.MJ, vo, so)
+		fmt.Fprintf(w, "\t{%d, 0x%x, %d, [5]uint32{%d", m.MJ, m.I, vo, so)
 		for _, us := range m.Sh {
 			so += uint32(len(us))
 			fmt.Fprintf(w, ", %d", so)
@@ -357,7 +362,7 @@ type runeRangeToMJMappings struct {
 		fmt.Fprint(w, "}},\n")
 		vo += uint32(len(m.V))
 	}
-	fmt.Fprintf(w, "\t{0xffffffff, %d, [5]uint32{%d, %d, %d, %d, %d}},\n}\n\n", vo, so, so, so, so, so)
+	fmt.Fprintf(w, "\t{0xffffffff, 0, %d, [5]uint32{%d, %d, %d, %d, %d}},\n}\n\n", vo, so, so, so, so, so)
 
 	fmt.Fprintf(w, "var mjUIVSPool = [%d]mjUIVSPair{\n", vo)
 	for _, m := range mappings {
