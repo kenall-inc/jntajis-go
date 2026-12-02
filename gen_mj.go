@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/360EntSecGroup-Skylar/excelize"
+	"github.com/xuri/excelize/v2"
 )
 
 var mjFields = []string{
@@ -128,11 +128,15 @@ func readMJExcelFile(f string) ([]*mjMapping, error) {
 	if err != nil {
 		return nil, err
 	}
-	sheetName, ok := wb.GetSheetMap()[1]
-	if !ok {
+	defer wb.Close()
+	sheetNames := wb.GetSheetList()
+	if len(sheetNames) < 1 {
 		return nil, fmt.Errorf("too few worksheets in the workbook")
 	}
-	rows := wb.GetRows(sheetName)
+	rows, err := wb.GetRows(sheetNames[0])
+	if err != nil {
+		return nil, err
+	}
 	if len(rows) < 1 {
 		return nil, fmt.Errorf("too few rows in the worksheet")
 	}
